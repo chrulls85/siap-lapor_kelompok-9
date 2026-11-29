@@ -55,7 +55,29 @@ class Report {
   final String catatan; // keterangan status, diisi petugas/admin
   final DateTime? createdAt;
 
+  // ---- Data untuk admin ----
+  final String userId; // UID pelapor
+  final String? pelaporNama;
+  final String? pelaporTelepon;
+  final String? pelaporEmail;
+  final double? lat; // titik GPS (jika pelapor memakai GPS)
+  final double? lng;
+  final double? akurasi; // dalam meter
+  final DateTime? updatedAt;
+  final String? handledByNama; // admin yang terakhir mengubah status
+
+  bool get punyaKoordinat => lat != null && lng != null;
+
   const Report({
+    this.userId = '',
+    this.pelaporNama,
+    this.pelaporTelepon,
+    this.pelaporEmail,
+    this.lat,
+    this.lng,
+    this.akurasi,
+    this.updatedAt,
+    this.handledByNama,
     required this.id,
     required this.nomor,
     required this.title,
@@ -74,7 +96,17 @@ class Report {
 
   factory Report.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data();
+    final gp = d['koordinat'] as GeoPoint?;
     return Report(
+      userId: (d['userId'] as String?) ?? '',
+      pelaporNama: d['pelaporNama'] as String?,
+      pelaporTelepon: d['pelaporTelepon'] as String?,
+      pelaporEmail: d['pelaporEmail'] as String?,
+      lat: gp?.latitude,
+      lng: gp?.longitude,
+      akurasi: (d['akurasi'] as num?)?.toDouble(),
+      updatedAt: (d['updatedAt'] as Timestamp?)?.toDate(),
+      handledByNama: d['handledByNama'] as String?,
       id: doc.id,
       nomor: (d['nomor'] as String?) ?? 'SIP-${doc.id.substring(0, 6).toUpperCase()}',
       title: (d['title'] as String?) ?? 'Tanpa judul',

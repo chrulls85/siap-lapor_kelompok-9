@@ -3,6 +3,8 @@ import '../../constrants/colors.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/auth_widgets.dart';
 import '../edit_profile_page.dart';
+import '../../services/two_factor_service.dart';
+import '../two_factor_page.dart';
 import '../home/beranda_tab.dart' show displayNameOf;
 
 /// Profil untuk akun admin, mengikuti desain Figma "Profil admin".
@@ -16,6 +18,7 @@ class AdminProfilTab extends StatefulWidget {
 class _AdminProfilTabState extends State<AdminProfilTab> {
   late final Stream<Map<String, dynamic>?> _profile;
   bool _notifikasi = true; // sementara hanya tersimpan selama aplikasi terbuka
+  bool? _mfaOn; // status verifikasi 2 langkah (null = belum diketahui)
 
   @override
   void initState() {
@@ -27,6 +30,19 @@ class _AdminProfilTabState extends State<AdminProfilTab> {
     AuthService.instance.refreshUser().then((_) {
       if (mounted) setState(() {});
     });
+    _loadMfa();
+  }
+
+  Future<void> _loadMfa() async {
+    final on = await TwoFactorService.instance.isEnabled();
+    if (mounted) setState(() => _mfaOn = on);
+  }
+
+  Future<void> _openTwoFactor() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const TwoFactorPage()),
+    );
+    _loadMfa(); // segarkan status setelah kembali
   }
 
   String _initials(String nama) {
@@ -308,11 +324,12 @@ class _AdminProfilTabState extends State<AdminProfilTab> {
                   _SettingTile(
                     icon: Icons.verified_user_outlined,
                     title: 'Verifikasi dua langkah',
-                    subtitle: 'Segera hadir · akun lebih terlindungi',
-                    onTap: () => showAppSnackBar(
-                      ScaffoldMessenger.of(context),
-                      'Verifikasi dua langkah belum tersedia.',
-                    ),
+                    subtitle: _mfaOn == null
+                        ? 'Kode tambahan dari aplikasi autentikator'
+                        : _mfaOn!
+                            ? 'Aktif · akun Anda dilindungi dua lapis'
+                            : 'Belum aktif · ketuk untuk mengaktifkan',
+                    onTap: _openTwoFactor,
                   ),
                   _SettingTile(
                     icon: Icons.notifications_none_rounded,

@@ -33,3 +33,7 @@ String timeAgo(DateTime? time) {
 String formatBulanTahun(DateTime d) => '${_bulanPanjang[d.month - 1]} ${d.year}';
 
 bool isSameMonth(DateTime a, DateTime b) => a.year == b.year && a.month == b.month;
+
+/// Contoh: "08 Oktober 2026, 14.32" (jam mengikuti zona waktu perangkat).
+String formatWaktuPanjang(DateTime d) =>
+    '${formatTanggalPanjang(d)}, ${_dua(d.hour)}.${_dua(d.minute)}';
