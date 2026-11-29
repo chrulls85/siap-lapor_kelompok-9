@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import '../../constrants/colors.dart';
 import '../../models/report.dart';
 import '../../services/auth_service.dart';
+import '../../services/location_service.dart';
 import '../../services/report_service.dart';
 import '../../utils/formatters.dart';
 import '../../utils/validators.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/custom_input_field.dart';
+import 'beranda_tab.dart' show displayNameOf;
 
 class BuatAduanTab extends StatefulWidget {
   /// Tombol panah kembali -> ke Beranda.
@@ -46,6 +48,8 @@ class _BuatAduanTabState extends State<BuatAduanTab> {
   bool _agreed = false;
   bool _showAgreeError = false;
   bool _loading = false;
+  GpsFix? _gps; // titik GPS yang dipasang pengguna (opsional)
+  bool _locating = false;
 
   @override
   void initState() {
@@ -140,6 +144,35 @@ class _BuatAduanTabState extends State<BuatAduanTab> {
     }
   }
 
+  Future<void> _useGps() async {
+    FocusScope.of(context).unfocus();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _locating = true);
+    try {
+      final fix = await LocationService.instance.getCurrent();
+      if (!mounted) return;
+      setState(() {
+        _gps = fix;
+        if (fix.alamat != null) {
+          _locationC.text = fix.alamat!;
+        } else if (_locationC.text.trim().isEmpty) {
+          _locationC.text =
+              'Titik GPS ${fix.lat.toStringAsFixed(5)}, ${fix.lng.toStringAsFixed(5)}';
+        }
+      });
+      showAppSnackBar(
+        messenger,
+        fix.alamat != null
+            ? 'Lokasi terisi dari GPS. Periksa dan lengkapi bila perlu.'
+            : 'Titik GPS tersimpan. Alamat belum terbaca otomatis, mohon lengkapi manual.',
+      );
+    } on LocationException catch (e) {
+      showAppSnackBar(messenger, e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
   Future<void> _useMyAddress() async {
     final uid = AuthService.instance.currentUser?.uid;
     if (uid == null) return;
@@ -169,7 +202,15 @@ class _BuatAduanTabState extends State<BuatAduanTab> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _loading = true);
     try {
+      final user = AuthService.instance.currentUser;
+      final profile = await AuthService.instance.getProfile(uid);
       await ReportService.instance.create(
+        pelaporNama: displayNameOf(user, profile),
+        pelaporTelepon: (profile?['telepon'] as String?) ?? '',
+        pelaporEmail: user?.email ?? '',
+        lat: _gps?.lat,
+        lng: _gps?.lng,
+        akurasi: _gps?.akurasi,
         uid: uid,
         title: _titleC.text,
         category: _category!,
@@ -203,6 +244,7 @@ class _BuatAduanTabState extends State<BuatAduanTab> {
       _anonim = false;
       _agreed = false;
       _showAgreeError = false;
+      _gps = null;
     });
   }
 
@@ -310,23 +352,68 @@ class _BuatAduanTabState extends State<BuatAduanTab> {
               validator: (v) => Validators.notEmpty(v, 'Lokasi kejadian'),
               suffixIcon: const Icon(Icons.location_on_outlined, color: AppColors.textMuted),
             ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: _loading ? null : _useMyAddress,
-                icon: const Icon(Icons.my_location_rounded, size: 16),
-                label: const Text(
-                  'Gunakan alamat saya',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: (_loading || _locating) ? null : _useGps,
+                  icon: _locating
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.my_location_rounded, size: 18),
+                  label: Text(
+                    _locating ? 'Mencari lokasi...' : 'Gunakan lokasi saat ini',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.primary),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
                 ),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  minimumSize: const Size(0, 32),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                TextButton(
+                  onPressed: (_loading || _locating) ? null : _useMyAddress,
+                  child: const Text(
+                    'Gunakan alamat saya',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+            if (_gps != null) ...[
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                decoration: BoxDecoration(
+                  color: AppColors.successSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.gps_fixed_rounded, size: 16, color: AppColors.success),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Titik GPS terpasang: ${_gps!.lat.toStringAsFixed(5)}, ${_gps!.lng.toStringAsFixed(5)} (akurasi ±${_gps!.akurasi.round()} m)',
+                        style: const TextStyle(fontSize: 12, color: AppColors.success),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Lepas titik GPS',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.success),
+                      onPressed: () => setState(() => _gps = null),
+                    ),
+                  ],
                 ),
               ),
-            ),
+            ],
             const SizedBox(height: 4),
             CustomInputField(
               label: 'Isi pengaduan *',

@@ -6,6 +6,7 @@ import '../../utils/formatters.dart';
 import '../../widgets/auth_widgets.dart';
 import '../edit_profile_page.dart';
 import '../help_page.dart';
+import '../two_factor_page.dart';
 import 'beranda_tab.dart' show displayNameOf;
 
 class ProfilTab extends StatefulWidget {
@@ -282,6 +283,13 @@ class _ProfilTabState extends State<ProfilTab> {
                     icon: Icons.shield_outlined,
                     label: 'Keamanan akun',
                     onTap: () => _showSecurity(email),
+                  ),
+                  _MenuTile(
+                    icon: Icons.verified_user_outlined,
+                    label: 'Verifikasi dua langkah',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const TwoFactorPage()),
+                    ),
                   ),
                   _MenuTile(
                     icon: Icons.help_outline_rounded,

@@ -47,12 +47,22 @@ service cloud.firestore {
         && request.resource.data.lokasi.size() <= 300
         && request.resource.data.kategori in ['jalan', 'kebersihan', 'laluLintas']
         && request.resource.data.anonim is bool
-        && request.resource.data.tanggalKejadian is timestamp;
+        && request.resource.data.tanggalKejadian is timestamp
+        // Data pelapor (dilihat admin)
+        && request.resource.data.pelaporNama is string
+        && request.resource.data.pelaporNama.size() <= 100
+        && request.resource.data.pelaporTelepon is string
+        && request.resource.data.pelaporTelepon.size() <= 30
+        && request.resource.data.pelaporEmail is string
+        && request.resource.data.pelaporEmail.size() <= 120
+        // Titik GPS (opsional)
+        && (!('koordinat' in request.resource.data) || request.resource.data.koordinat is latlng)
+        && (!('akurasi' in request.resource.data) || request.resource.data.akurasi is number);
 
       // Hanya admin yang boleh mengubah laporan, dan hanya field status/catatan.
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'catatan', 'updatedAt', 'handledBy'])
+             .hasOnly(['status', 'catatan', 'updatedAt', 'handledBy', 'handledByNama'])
         && request.resource.data.status in ['menunggu', 'diproses', 'selesai']
         && request.resource.data.catatan is string
         && request.resource.data.catatan.size() <= 200;

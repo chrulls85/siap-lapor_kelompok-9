@@ -50,6 +50,7 @@ class ReportService {
     required ReportStatus status,
     required String catatan,
     required String adminUid,
+    required String adminNama,
   }) async {
     try {
       await _col.doc(id).update({
@@ -57,6 +58,7 @@ class ReportService {
         'catatan': catatan.trim(),
         'updatedAt': FieldValue.serverTimestamp(),
         'handledBy': adminUid,
+        'handledByNama': adminNama,
       }).timeout(const Duration(seconds: 15));
     } on FirebaseException catch (e) {
       if (e.code == 'permission-denied') {
@@ -79,11 +81,24 @@ class ReportService {
     required String lokasi,
     required String description,
     required bool anonim,
+    // Data pelapor (disalin ke laporan agar admin bisa melihatnya)
+    required String pelaporNama,
+    String pelaporTelepon = '',
+    String pelaporEmail = '',
+    // Titik GPS (opsional)
+    double? lat,
+    double? lng,
+    double? akurasi,
   }) async {
     final ref = _col.doc(); // ID dibuat dulu, nomor laporan diambil dari ID
     try {
       await ref.set({
         'userId': uid,
+        'pelaporNama': pelaporNama.trim(),
+        'pelaporTelepon': pelaporTelepon.trim(),
+        'pelaporEmail': pelaporEmail.trim(),
+        if (lat != null && lng != null) 'koordinat': GeoPoint(lat, lng),
+        if (akurasi != null) 'akurasi': akurasi,
         'nomor': 'SIP-${ref.id.substring(0, 6).toUpperCase()}',
         'title': title.trim(),
         'kategori': category.name,

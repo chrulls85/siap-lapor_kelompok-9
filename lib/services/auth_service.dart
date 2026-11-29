@@ -11,6 +11,13 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
+/// Dilempar saat akun memakai verifikasi 2 langkah: kata sandi benar, tetapi
+/// pengguna masih harus memasukkan kode dari aplikasi autentikator.
+class MfaRequiredException implements Exception {
+  final MultiFactorResolver resolver;
+  const MfaRequiredException(this.resolver);
+}
+
 /// Semua urusan Firebase Auth + profil pengguna di Firestore ada di sini,
 /// supaya halaman (UI) tidak perlu tahu detail Firebase.
 class AuthService {
@@ -32,6 +39,9 @@ class AuthService {
         email: email.trim(),
         password: password,
       );
+    } on FirebaseAuthMultiFactorException catch (e) {
+      // Harus dicek SEBELUM FirebaseAuthException (turunannya).
+      throw MfaRequiredException(e.resolver);
     } on FirebaseAuthException catch (e) {
       throw AuthException(_message(e));
     }

@@ -5,6 +5,7 @@ import '../utils/validators.dart';
 import '../widgets/auth_widgets.dart';
 import '../widgets/buttons.dart';
 import '../widgets/custom_input_field.dart';
+import '../widgets/two_factor_challenge_sheet.dart';
 import 'forgot_password_page.dart';
 import 'register_page.dart';
 
@@ -53,6 +54,11 @@ class _LoginPageState extends State<LoginPage> {
         password: _passwordController.text,
       );
       // Berhasil: AuthGate otomatis memindahkan ke Beranda.
+    } on MfaRequiredException catch (e) {
+      // Kata sandi benar, tetapi akun memakai verifikasi 2 langkah.
+      if (!mounted) return;
+      await showTwoFactorChallenge(context, e.resolver);
+      // Jika berhasil, AuthGate otomatis memindahkan ke Beranda.
     } on AuthException catch (e) {
       showAppSnackBar(messenger, e.message, isError: true);
     } catch (_) {
