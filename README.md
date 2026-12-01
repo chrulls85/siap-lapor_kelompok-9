@@ -1,6 +1,6 @@
 # 📢 SIAP LAPOR – Sistem Pengaduan Masyarakat
 
-**Siap Lapor** merupakan aplikasi berbasis digital yang dirancang untuk memudahkan masyarakat dalam menyampaikan pengaduan kepada dinas terkait. Aplikasi ini membantu masyarakat membuat laporan, melihat informasi laporan, serta memantau perkembangan penanganan pengaduan.
+**Siap Lapor** merupakan aplikasi berbasis digital yang dirancang untuk memudahkan masyarakat dalam menyampaikan pengaduan kepada dinas terkait. Aplikasi ini membantu masyarakat membuat laporan, memantau perkembangan penanganan pengaduan, serta membantu admin dinas mengelola dan menindaklanjuti laporan yang masuk.
 
 ---
 
@@ -10,32 +10,47 @@
 - Masyarakat kesulitan menyampaikan pengaduan kepada dinas terkait.
 - Kurangnya transparansi dalam proses penanganan laporan.
 - Masyarakat kesulitan mengetahui perkembangan laporan yang telah dikirimkan.
+- Admin kesulitan memantau laporan yang masuk dan menentukan prioritas penanganan.
 
 **Solusi:**
 
-Mengembangkan aplikasi Siap Lapor sebagai sarana pengaduan digital yang menyediakan fitur pembuatan laporan, pengelolaan informasi pengaduan, dan pemantauan status laporan.
+Mengembangkan aplikasi Siap Lapor sebagai sarana pengaduan digital yang menyediakan pembuatan laporan (lengkap dengan titik lokasi GPS), pemantauan status laporan secara langsung, serta dasbor admin untuk memeriksa dan memperbarui status penanganan.
 
 ---
 
 ## ✨ Fitur Aplikasi
 
 ### 👤 Masyarakat
-- Registrasi akun.
-- Login dan autentikasi pengguna.
-- Beranda aplikasi.
-- Melihat informasi dan tampilan halaman utama.
-- Membuat laporan atau pengaduan melalui form laporan.
-- Mengisi informasi dan deskripsi pengaduan.
-- Melihat tampilan dan informasi laporan.
-- Mengakses profil pengguna.
+- Registrasi akun dengan validasi data (nama, email, nomor ponsel, alamat, kata sandi).
+- Login dan autentikasi pengguna (Firebase Authentication).
+- Lupa kata sandi melalui tautan reset yang dikirim ke email.
+- Beranda: sapaan, ringkasan jumlah laporan (total, diproses, selesai), pilihan kategori, dan pembaruan terbaru.
+- Membuat pengaduan: judul, kategori, tanggal kejadian, lokasi, dan isi pengaduan.
+- Pengisian lokasi otomatis menggunakan **GPS** (lokasi saat ini), atau memakai alamat profil, atau diketik manual.
+- Opsi menyamarkan identitas pelapor.
+- Halaman Laporan Saya: pencarian, filter status, pengurutan, dan detail laporan beserta catatan tindak lanjut.
+- Profil pengguna: biodata, edit profil, verifikasi email, dan keluar akun.
+- Verifikasi dua langkah (kode 6 digit dari aplikasi autentikator).
+- Pusat bantuan.
 
 ### 🏢 Admin Dinas
-- Pengelolaan laporan pengaduan.
-- Pemeriksaan laporan yang masuk.
-- Pembaruan status penanganan laporan.
-- Pengelolaan informasi tindak lanjut pengaduan.
+- Dasbor admin: ringkasan laporan (bulan ini / semua waktu), persentase laporan terselesaikan, dan prioritas tindak lanjut.
+- Daftar seluruh laporan masuk dengan pencarian dan filter status.
+- Preview laporan lengkap: data pelapor (nama, email, nomor ponsel), waktu kirim, tanggal kejadian, lokasi, titik GPS dengan tautan Google Maps, serta isi pengaduan.
+- Pembaruan status laporan (Menunggu, Diproses, Selesai) disertai catatan untuk pelapor.
+- Pencatatan nama admin yang menangani dan waktu pembaruan terakhir.
+- Manajemen data petugas lapangan.
+- Profil admin dan verifikasi dua langkah.
 
-*Catatan: Fitur admin dan proses pengelolaan laporan dikembangkan sesuai tahapan pengerjaan project.*
+### 🔐 Pembedaan Peran (Role)
+Peran disimpan pada field `role` di dokumen `users/{uid}` pada Firestore:
+
+| Role | Tampilan | Hak akses |
+|---|---|---|
+| `warga` (otomatis saat registrasi) | Beranda warga | Membuat dan melihat laporan miliknya sendiri |
+| `admin` | Dasbor admin | Melihat semua laporan dan mengubah status serta catatannya |
+
+Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akses dikunci oleh `firestore.rules`.
 
 ---
 
@@ -43,7 +58,11 @@ Mengembangkan aplikasi Siap Lapor sebagai sarana pengaduan digital yang menyedia
 
 - **Flutter** – Pengembangan antarmuka aplikasi.
 - **Dart** – Bahasa pemrograman aplikasi.
-- **Firebase** – Layanan backend dan integrasi autentikasi.
+- **Firebase Authentication** – Registrasi, login, reset kata sandi, verifikasi email, dan verifikasi dua langkah.
+- **Cloud Firestore** – Penyimpanan data pengguna, laporan, dan petugas, dengan aturan keamanan berbasis peran.
+- **Geolocator** – Membaca lokasi GPS perangkat.
+- **OpenStreetMap Nominatim** – Mengubah koordinat GPS menjadi alamat.
+- **qr_flutter, url_launcher, http** – Kode QR autentikator, membuka Google Maps/telepon/WhatsApp, dan permintaan jaringan.
 - **Git & GitHub** – Pengelolaan versi dan kolaborasi project.
 
 ---
@@ -52,29 +71,82 @@ Mengembangkan aplikasi Siap Lapor sebagai sarana pengaduan digital yang menyedia
 
 | Fitur | Status |
 |---|---|
-| UI Login | Dikembangkan |
-| UI Registrasi | Dikembangkan |
-| Integrasi Firebase Authentication | Dikembangkan |
-| UI Beranda | Dikembangkan |
-| UI Profil | Dikembangkan |
-| Form Laporan | Dalam pengembangan |
-| UI Halaman Laporan | Dalam pengembangan |
-| Penyimpanan Data Laporan | Pengembangan selanjutnya |
-| Pelacakan Status Laporan | Pengembangan selanjutnya |
-| Dashboard Admin | Pengembangan selanjutnya |
+| UI dan autentikasi Login | ✅ Selesai |
+| UI dan validasi Registrasi | ✅ Selesai |
+| Lupa kata sandi (Firebase) | ✅ Selesai |
+| Integrasi Firebase Authentication | ✅ Selesai |
+| Pemisahan tampilan warga dan admin (role) | ✅ Selesai |
+| UI Beranda warga | ✅ Selesai |
+| Form Pengaduan | ✅ Selesai |
+| Penyimpanan Data Laporan (Firestore) | ✅ Selesai |
+| UI Halaman Laporan Saya | ✅ Selesai |
+| Pelacakan Status Laporan | ✅ Selesai |
+| UI Profil dan Edit Profil | ✅ Selesai |
+| Pusat Bantuan | ✅ Selesai |
+| Dasbor Admin | ✅ Selesai |
+| Daftar dan Preview Laporan Admin | ✅ Selesai |
+| Pembaruan Status oleh Admin | ✅ Selesai |
+| Manajemen Petugas | ✅ Selesai |
+| Aturan Keamanan Firestore | ✅ Selesai |
+| Lokasi GPS pada Pengaduan | 🔧 Tahap pengujian |
+| Verifikasi Dua Langkah | 🔧 Tahap pengujian (memerlukan Identity Platform) |
+| Lampiran Foto Bukti | ⏳ Belum dikerjakan |
+| Penugasan Petugas ke Laporan | ⏳ Belum dikerjakan |
+| Notifikasi | ⏳ Belum dikerjakan |
 
 ---
 
 ## 🔄 Alur Sistem
 
+**Masyarakat**
 1. Masyarakat membuka aplikasi Siap Lapor.
-2. Pengguna melakukan registrasi atau login.
+2. Pengguna melakukan registrasi atau login (dan memasukkan kode 2 langkah jika diaktifkan).
 3. Pengguna masuk ke halaman beranda.
-4. Pengguna memilih menu laporan.
-5. Pengguna mengisi form pengaduan.
-6. Pengguna mengirimkan laporan.
-7. Laporan akan dikelola oleh pihak terkait.
-8. Pengguna dapat melihat perkembangan laporan setelah fitur pelacakan diimplementasikan.
+4. Pengguna memilih kategori atau menu Buat aduan.
+5. Pengguna mengisi form pengaduan, dapat memakai lokasi GPS saat ini.
+6. Pengguna mengirimkan laporan; status awal laporan adalah **Menunggu**.
+7. Pengguna memantau status dan catatan tindak lanjut di menu Laporan.
+
+**Admin**
+1. Admin login; aplikasi otomatis menampilkan dasbor admin.
+2. Admin memantau ringkasan dan laporan yang menunggu paling lama.
+3. Admin membuka preview laporan, memeriksa data pelapor, waktu, dan lokasi.
+4. Admin mengubah status (Diproses / Selesai) dan menulis catatan untuk pelapor.
+5. Perubahan langsung terlihat oleh pelapor.
+
+---
+
+## 🗄️ Struktur Data Firestore
+
+**`users/{uid}`** – `nama`, `email`, `telepon`, `alamat`, `role`, `createdAt` (opsional: `nik`, `tanggalLahir`)
+
+**`reports/{id}`** – `userId`, `nomor`, `title`, `kategori`, `lokasi`, `tanggalKejadian`, `description`, `anonim`, `status`, `catatan`, `createdAt`, data pelapor (`pelaporNama`, `pelaporTelepon`, `pelaporEmail`), titik GPS (`koordinat`, `akurasi`), dan jejak penanganan (`updatedAt`, `handledBy`, `handledByNama`)
+
+**`petugas/{id}`** – data petugas lapangan (hanya dapat dikelola admin)
+
+---
+
+## ▶️ Cara Menjalankan
+
+1. Clone repository, lalu jalankan `flutter pub get`.
+2. Buat project Firebase, aktifkan **Authentication (Email/Password)** dan **Cloud Firestore**.
+3. Hubungkan aplikasi ke Firebase dengan `flutterfire configure` (menghasilkan `lib/firebase_options.dart`).
+4. Salin isi `firestore.rules` ke Firebase Console → Firestore → Rules, lalu **Publish**.
+5. Jalankan aplikasi: `flutter run -d chrome`.
+
+**Menjadikan sebuah akun admin:** daftar dahulu lewat aplikasi, lalu di Firebase Console buka Firestore → koleksi `users` → dokumen dengan UID akun tersebut, dan ubah field `role` dari `warga` menjadi `admin`.
+
+**Verifikasi dua langkah** memerlukan upgrade Firebase Authentication ke Identity Platform (paket Blaze) dan pengaktifan TOTP pada project.
+
+---
+
+## 🚧 Rencana Pengembangan Selanjutnya
+
+- Lampiran foto bukti pengaduan (memerlukan Firebase Storage).
+- Penugasan petugas pada laporan dan tampilan khusus petugas.
+- Notifikasi perubahan status laporan.
+- Halaman Syarat & Ketentuan serta Kebijakan Privasi.
+- Nomor laporan berurutan dan pembagian halaman (pagination) pada daftar laporan admin.
 
 ---
 
@@ -83,6 +155,3 @@ Mengembangkan aplikasi Siap Lapor sebagai sarana pengaduan digital yang menyedia
 Project ini dikembangkan secara berkelompok sebagai bagian dari kegiatan perkuliahan.
 
 Repository dikelola menggunakan GitHub untuk mendukung kolaborasi, pembaruan kode, dan pengembangan fitur aplikasi secara bertahap.
-
----
-
