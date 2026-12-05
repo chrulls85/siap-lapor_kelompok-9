@@ -1,7 +1,10 @@
 # 📢 SIAP LAPOR – Sistem Pengaduan Masyarakat
 
 **Siap Lapor** merupakan aplikasi berbasis digital yang dirancang untuk memudahkan masyarakat dalam menyampaikan pengaduan kepada dinas terkait. Aplikasi ini membantu masyarakat membuat laporan, memantau perkembangan penanganan pengaduan, serta membantu admin dinas mengelola dan menindaklanjuti laporan yang masuk.
+
+<p align="center">
 <img width="374" height="374" alt="Pi7_GIF_CMP (2)" src="https://github.com/user-attachments/assets/c2faa6e4-2782-4e87-b2b9-2f5f05446c75" />
+</p>
 
 ---
 
