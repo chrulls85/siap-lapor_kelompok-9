@@ -2,11 +2,11 @@
 
 **Siap Lapor** merupakan aplikasi berbasis digital yang dirancang untuk memudahkan masyarakat dalam menyampaikan pengaduan kepada dinas terkait. Aplikasi ini membantu masyarakat membuat laporan, memantau perkembangan penanganan pengaduan, serta membantu admin dinas mengelola dan menindaklanjuti laporan yang masuk.
 
-<p align="center">
+<div align="center">
   
 https://github.com/user-attachments/assets/5e1e645a-f31b-46ae-b1c0-55d1ff911539
 
-</p>
+</div>
 
 ---
 
