@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../constrants/colors.dart';
 import '../models/report.dart';
 import '../utils/formatters.dart';
+import 'attachment_gallery.dart';
 import 'status_chip.dart';
 
 /// Menampilkan detail satu laporan dari bawah layar.
@@ -85,6 +86,19 @@ void showReportDetail(BuildContext context, Report r) {
                 color: AppColors.textDark,
               ),
             ),
+            if (r.lampiran.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              const Text(
+                'Lampiran bukti',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              AttachmentGallery(items: r.lampiran),
+            ],
           ],
         ),
       ),

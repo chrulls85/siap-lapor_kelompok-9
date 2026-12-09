@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../constrants/colors.dart';
+import '../../models/attachment.dart';
 import '../../models/report.dart';
 import '../../services/auth_service.dart';
 import '../../services/location_service.dart';
@@ -7,6 +8,7 @@ import '../../services/report_service.dart';
 import '../../utils/formatters.dart';
 import '../../utils/validators.dart';
 import '../../widgets/auth_widgets.dart';
+import '../../widgets/attachment_picker.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/custom_input_field.dart';
 import 'beranda_tab.dart' show displayNameOf;
@@ -50,6 +52,8 @@ class _BuatAduanTabState extends State<BuatAduanTab> {
   bool _loading = false;
   GpsFix? _gps; // titik GPS yang dipasang pengguna (opsional)
   bool _locating = false;
+  List<PickedAttachment> _files = []; // foto bukti yang akan diunggah
+  String? _progress; // teks kemajuan saat mengirim
 
   @override
   void initState() {
@@ -211,6 +215,13 @@ class _BuatAduanTabState extends State<BuatAduanTab> {
         lat: _gps?.lat,
         lng: _gps?.lng,
         akurasi: _gps?.akurasi,
+        lampiran: _files,
+        onProgress: (done, total) {
+          if (!mounted) return;
+          setState(() => _progress = done < total
+              ? 'Mengunggah foto ${done + 1} dari $total...'
+              : 'Menyimpan laporan...');
+        },
         uid: uid,
         title: _titleC.text,
         category: _category!,
@@ -228,7 +239,10 @@ class _BuatAduanTabState extends State<BuatAduanTab> {
     } catch (_) {
       showAppSnackBar(messenger, 'Terjadi kesalahan. Coba lagi.', isError: true);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() {
+        _loading = false;
+        _progress = null;
+      });
     }
   }
 
@@ -245,6 +259,7 @@ class _BuatAduanTabState extends State<BuatAduanTab> {
       _agreed = false;
       _showAgreeError = false;
       _gps = null;
+      _files = [];
     });
   }
 
@@ -437,6 +452,14 @@ class _BuatAduanTabState extends State<BuatAduanTab> {
             ),
             const SizedBox(height: 20),
 
+            // Lampiran foto
+            AttachmentPicker(
+              items: _files,
+              enabled: !_loading,
+              onChanged: (v) => setState(() => _files = v),
+            ),
+            const SizedBox(height: 20),
+
             // Samarkan identitas
             Container(
               padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
@@ -534,6 +557,15 @@ class _BuatAduanTabState extends State<BuatAduanTab> {
               ),
             const SizedBox(height: 20),
 
+            if (_progress != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  _progress!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                ),
+              ),
             AppButton(
               label: 'Kirim pengaduan',
               icon: Icons.send_outlined,

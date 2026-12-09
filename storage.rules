@@ -1,0 +1,29 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Admin = users/{uid}.role == 'admin' di Firestore (aturan lintas layanan).
+    function isAdmin() {
+      return signedIn()
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Foto bukti pengaduan: reports/{uid pelapor}/{id laporan}/{nama file}
+    match /reports/{uid}/{reportId}/{fileName} {
+      // Dilihat oleh pelapor sendiri dan admin.
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Hanya pelapor yang mengunggah ke folder miliknya; foto saja, maks 5 MB.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+
+      // Tidak ada update/delete: bukti tidak bisa diubah atau dihapus dari aplikasi.
+    }
+  }
+}

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import '../models/attachment.dart';
 import '../models/report.dart';
 
 class ReportException implements Exception {
@@ -32,6 +34,12 @@ class ReportService {
       });
       return list;
     });
+  }
+
+  /// Nama file aman untuk path Storage.
+  String _safeName(String name) {
+    final cleaned = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    return cleaned.length > 60 ? cleaned.substring(cleaned.length - 60) : cleaned;
   }
 
   /// SEMUA laporan (khusus admin; aturan Firestore menolak untuk warga).
@@ -89,10 +97,34 @@ class ReportService {
     double? lat,
     double? lng,
     double? akurasi,
+    // Foto bukti (opsional, maks 3) + penanda kemajuan unggah
+    List<PickedAttachment> lampiran = const [],
+    void Function(int selesai, int total)? onProgress,
   }) async {
     final ref = _col.doc(); // ID dibuat dulu, nomor laporan diambil dari ID
     try {
+      // 1) Unggah foto ke Firebase Storage: reports/{uid}/{idLaporan}/{n}_{nama}
+      final tersimpan = <ReportAttachment>[];
+      for (var i = 0; i < lampiran.length; i++) {
+        onProgress?.call(i, lampiran.length);
+        final f = lampiran[i];
+        final path = 'reports/$uid/${ref.id}/${i + 1}_${_safeName(f.name)}';
+        await FirebaseStorage.instance
+            .ref(path)
+            .putData(f.bytes, SettableMetadata(contentType: f.contentType))
+            .timeout(const Duration(seconds: 60));
+        tersimpan.add(ReportAttachment(
+          path: path,
+          nama: f.name,
+          ukuran: f.size,
+          tipe: f.contentType,
+        ));
+      }
+      onProgress?.call(lampiran.length, lampiran.length);
+
+      // 2) Simpan dokumen laporan beserta daftar lampirannya
       await ref.set({
+        if (tersimpan.isNotEmpty) 'lampiran': tersimpan.map((a) => a.toMap()).toList(),
         'userId': uid,
         'pelaporNama': pelaporNama.trim(),
         'pelaporTelepon': pelaporTelepon.trim(),
@@ -119,6 +151,19 @@ class ReportService {
         throw const ReportException(
           'Pengaduan ditolak oleh aturan Firestore. Pastikan firestore.rules terbaru sudah di-Publish.',
         );
+      }
+      if (e.plugin == 'firebase_storage') {
+        if (e.code == 'unauthorized') {
+          throw const ReportException(
+            'Unggah foto ditolak. Pastikan Firebase Storage sudah diaktifkan dan storage.rules terbaru sudah di-Publish.',
+          );
+        }
+        if (e.code == 'bucket-not-found' || e.code == 'project-not-found') {
+          throw const ReportException(
+            'Firebase Storage belum diaktifkan di project ini (Firebase Console > Storage > Get started).',
+          );
+        }
+        throw ReportException('Gagal mengunggah foto (${e.code}). Coba lagi.');
       }
       throw ReportException('Gagal mengirim pengaduan (${e.code}). Coba lagi.');
     } on TimeoutException {
