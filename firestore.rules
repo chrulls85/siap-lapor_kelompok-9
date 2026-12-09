@@ -57,7 +57,11 @@ service cloud.firestore {
         && request.resource.data.pelaporEmail.size() <= 120
         // Titik GPS (opsional)
         && (!('koordinat' in request.resource.data) || request.resource.data.koordinat is latlng)
-        && (!('akurasi' in request.resource.data) || request.resource.data.akurasi is number);
+        && (!('akurasi' in request.resource.data) || request.resource.data.akurasi is number)
+        // Lampiran foto (opsional, maksimal 3)
+        && (!('lampiran' in request.resource.data)
+            || (request.resource.data.lampiran is list
+                && request.resource.data.lampiran.size() <= 3));
 
       // Hanya admin yang boleh mengubah laporan, dan hanya field status/catatan.
       allow update: if isAdmin()

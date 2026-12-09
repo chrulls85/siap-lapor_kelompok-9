@@ -5,6 +5,7 @@ import '../models/report.dart';
 import '../services/auth_service.dart';
 import '../services/report_service.dart';
 import '../utils/formatters.dart';
+import 'attachment_gallery.dart';
 import 'auth_widgets.dart';
 import 'buttons.dart';
 import 'report_detail_sheet.dart';
@@ -170,6 +171,11 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
                         text: 'Ada titik GPS',
                         color: AppColors.success,
                         background: AppColors.successSoft,
+                      ),
+                    if (r.lampiran.isNotEmpty)
+                      _Pill(
+                        icon: Icons.photo_library_outlined,
+                        text: '${r.lampiran.length} foto bukti',
                       ),
                   ],
                 ),
@@ -346,6 +352,22 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
               ],
             ),
             const SizedBox(height: 14),
+
+            // ---- Lampiran
+            if (r.lampiran.isNotEmpty) ...[
+              _Section(
+                title: 'Lampiran bukti (${r.lampiran.length})',
+                children: [
+                  AttachmentGallery(items: r.lampiran),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Ketuk foto untuk memperbesar.',
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+            ],
 
             // ---- Tindak lanjut
             _Section(

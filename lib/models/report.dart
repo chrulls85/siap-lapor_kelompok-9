@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/widgets.dart' show IconData;
 import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/widgets.dart' show IconData;
+
+import 'attachment.dart';
 
 enum ReportStatus {
   menunggu('Menunggu', 'Laporan diterima, menunggu verifikasi'),
@@ -65,10 +67,12 @@ class Report {
   final double? akurasi; // dalam meter
   final DateTime? updatedAt;
   final String? handledByNama; // admin yang terakhir mengubah status
+  final List<ReportAttachment> lampiran; // foto bukti (maks 3)
 
   bool get punyaKoordinat => lat != null && lng != null;
 
   const Report({
+    this.lampiran = const [],
     this.userId = '',
     this.pelaporNama,
     this.pelaporTelepon,
@@ -97,7 +101,14 @@ class Report {
   factory Report.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data();
     final gp = d['koordinat'] as GeoPoint?;
+    final rawLampiran = d['lampiran'];
     return Report(
+      lampiran: rawLampiran is List
+          ? rawLampiran
+              .whereType<Map>()
+              .map((m) => ReportAttachment.fromMap(Map<String, dynamic>.from(m)))
+              .toList()
+          : const [],
       userId: (d['userId'] as String?) ?? '',
       pelaporNama: d['pelaporNama'] as String?,
       pelaporTelepon: d['pelaporTelepon'] as String?,
