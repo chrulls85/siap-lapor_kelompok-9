@@ -22,7 +22,7 @@ https://github.com/user-attachments/assets/72a79b91-b003-4ea8-967e-5a3109dc9f74
 
 **Solusi:**
 
-Mengembangkan aplikasi Siap Lapor sebagai sarana pengaduan digital yang menyediakan pembuatan laporan (lengkap dengan titik lokasi GPS), pemantauan status laporan secara langsung, serta dasbor admin untuk memeriksa dan memperbarui status penanganan.
+Mengembangkan aplikasi Siap Lapor sebagai sarana pengaduan digital yang menyediakan pembuatan laporan (lengkap dengan titik lokasi GPS dan foto bukti), pemantauan status laporan secara langsung, serta dasbor admin untuk memeriksa dan memperbarui status penanganan.
 
 ---
 
@@ -35,8 +35,9 @@ Mengembangkan aplikasi Siap Lapor sebagai sarana pengaduan digital yang menyedia
 - Beranda: sapaan, ringkasan jumlah laporan (total, diproses, selesai), pilihan kategori, dan pembaruan terbaru.
 - Membuat pengaduan: judul, kategori, tanggal kejadian, lokasi, dan isi pengaduan.
 - Pengisian lokasi otomatis menggunakan **GPS** (lokasi saat ini), atau memakai alamat profil, atau diketik manual.
+- **Lampiran foto bukti**: hingga 3 foto (JPG, PNG, atau WEBP, maksimal 5 MB per foto) dari kamera atau galeri.
 - Opsi menyamarkan identitas pelapor.
-- Halaman Laporan Saya: pencarian, filter status, pengurutan, dan detail laporan beserta catatan tindak lanjut.
+- Halaman Laporan Saya: pencarian, filter status, pengurutan, dan detail laporan beserta foto dan catatan tindak lanjut.
 - Profil pengguna: biodata, edit profil, verifikasi email, dan keluar akun.
 - Verifikasi dua langkah (kode 6 digit dari aplikasi autentikator).
 - Pusat bantuan.
@@ -44,7 +45,7 @@ Mengembangkan aplikasi Siap Lapor sebagai sarana pengaduan digital yang menyedia
 ### 🏢 Admin Dinas
 - Dasbor admin: ringkasan laporan (bulan ini / semua waktu), persentase laporan terselesaikan, dan prioritas tindak lanjut.
 - Daftar seluruh laporan masuk dengan pencarian dan filter status.
-- Preview laporan lengkap: data pelapor (nama, email, nomor ponsel), waktu kirim, tanggal kejadian, lokasi, titik GPS dengan tautan Google Maps, serta isi pengaduan.
+- Preview laporan lengkap: data pelapor (nama, email, nomor ponsel), waktu kirim, tanggal kejadian, lokasi, titik GPS dengan tautan Google Maps, foto bukti (dapat diperbesar), serta isi pengaduan.
 - Pembaruan status laporan (Menunggu, Diproses, Selesai) disertai catatan untuk pelapor.
 - Pencatatan nama admin yang menangani dan waktu pembaruan terakhir.
 - Manajemen data petugas lapangan.
@@ -55,10 +56,10 @@ Peran disimpan pada field `role` di dokumen `users/{uid}` pada Firestore:
 
 | Role | Tampilan | Hak akses |
 |---|---|---|
-| `warga` (otomatis saat registrasi) | Beranda warga | Membuat dan melihat laporan miliknya sendiri |
-| `admin` | Dasbor admin | Melihat semua laporan dan mengubah status serta catatannya |
+| `warga` (otomatis saat registrasi) | Beranda warga | Membuat dan melihat laporan serta foto miliknya sendiri |
+| `admin` | Dasbor admin | Melihat semua laporan dan foto, serta mengubah status dan catatannya |
 
-Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akses dikunci oleh `firestore.rules`.
+Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akses data dikunci oleh `firestore.rules`, dan hak akses foto dikunci oleh `storage.rules`.
 
 ---
 
@@ -68,8 +69,10 @@ Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akse
 - **Dart** – Bahasa pemrograman aplikasi.
 - **Firebase Authentication** – Registrasi, login, reset kata sandi, verifikasi email, dan verifikasi dua langkah.
 - **Cloud Firestore** – Penyimpanan data pengguna, laporan, dan petugas, dengan aturan keamanan berbasis peran.
+- **Firebase Storage** – Penyimpanan foto bukti pengaduan, dengan aturan keamanan berbasis peran.
 - **Geolocator** – Membaca lokasi GPS perangkat.
 - **OpenStreetMap Nominatim** – Mengubah koordinat GPS menjadi alamat.
+- **image_picker** – Memilih foto dari kamera atau galeri.
 - **qr_flutter, url_launcher, http** – Kode QR autentikator, membuka Google Maps/telepon/WhatsApp, dan permintaan jaringan.
 - **Git & GitHub** – Pengelolaan versi dan kolaborasi project.
 
@@ -96,11 +99,11 @@ Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akse
 | Pembaruan Status oleh Admin | ✅ Selesai |
 | Manajemen Petugas | ✅ Selesai |
 | Aturan Keamanan Firestore | ✅ Selesai |
-| Lokasi GPS pada Pengaduan | 🔧 Tahap pengujian |
-| Verifikasi Dua Langkah | 🔧 Tahap pengujian (memerlukan Identity Platform) |
-| Lampiran Foto Bukti | ⏳ Belum dikerjakan |
-| Penugasan Petugas ke Laporan | ⏳ Belum dikerjakan |
-| Notifikasi | ⏳ Belum dikerjakan |
+| Lokasi GPS pada Pengaduan | ✅ Selesai |
+| Verifikasi Dua Langkah | ✅ Selesai (memerlukan Identity Platform) |
+| Lampiran Foto Bukti (Firebase Storage) | ✅ Selesai (memerlukan paket Blaze) |
+| Aturan Keamanan Storage | ✅ Selesai |
+| Penugasan Petugas ke Laporan | 🔧 Sedang dikerjakan |
 
 ---
 
@@ -111,26 +114,30 @@ Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akse
 2. Pengguna melakukan registrasi atau login (dan memasukkan kode 2 langkah jika diaktifkan).
 3. Pengguna masuk ke halaman beranda.
 4. Pengguna memilih kategori atau menu Buat aduan.
-5. Pengguna mengisi form pengaduan, dapat memakai lokasi GPS saat ini.
-6. Pengguna mengirimkan laporan; status awal laporan adalah **Menunggu**.
+5. Pengguna mengisi form pengaduan, dapat memakai lokasi GPS saat ini dan melampirkan foto bukti.
+6. Pengguna mengirimkan laporan; foto diunggah dan status awal laporan adalah **Menunggu**.
 7. Pengguna memantau status dan catatan tindak lanjut di menu Laporan.
 
 **Admin**
 1. Admin login; aplikasi otomatis menampilkan dasbor admin.
 2. Admin memantau ringkasan dan laporan yang menunggu paling lama.
-3. Admin membuka preview laporan, memeriksa data pelapor, waktu, dan lokasi.
+3. Admin membuka preview laporan, memeriksa data pelapor, waktu, lokasi, dan foto bukti.
 4. Admin mengubah status (Diproses / Selesai) dan menulis catatan untuk pelapor.
 5. Perubahan langsung terlihat oleh pelapor.
 
 ---
 
-## 🗄️ Struktur Data Firestore
+## 🗄️ Struktur Data
 
-**`users/{uid}`** – `nama`, `email`, `telepon`, `alamat`, `role`, `createdAt` (opsional: `nik`, `tanggalLahir`)
+**Firestore**
 
-**`reports/{id}`** – `userId`, `nomor`, `title`, `kategori`, `lokasi`, `tanggalKejadian`, `description`, `anonim`, `status`, `catatan`, `createdAt`, data pelapor (`pelaporNama`, `pelaporTelepon`, `pelaporEmail`), titik GPS (`koordinat`, `akurasi`), dan jejak penanganan (`updatedAt`, `handledBy`, `handledByNama`)
+- **`users/{uid}`** – `nama`, `email`, `telepon`, `alamat`, `role`, `createdAt` (opsional: `nik`, `tanggalLahir`)
+- **`reports/{id}`** – `userId`, `nomor`, `title`, `kategori`, `lokasi`, `tanggalKejadian`, `description`, `anonim`, `status`, `catatan`, `createdAt`, data pelapor (`pelaporNama`, `pelaporTelepon`, `pelaporEmail`), titik GPS (`koordinat`, `akurasi`), daftar foto (`lampiran`), dan jejak penanganan (`updatedAt`, `handledBy`, `handledByNama`)
+- **`petugas/{id}`** – data petugas lapangan (hanya dapat dikelola admin)
 
-**`petugas/{id}`** – data petugas lapangan (hanya dapat dikelola admin)
+**Firebase Storage**
+
+- **`reports/{uid pelapor}/{id laporan}/{nomor}_{nama file}`** – foto bukti. Dapat dilihat oleh pelapor dan admin. Hanya pelapor yang dapat mengunggah, dan foto tidak dapat diubah atau dihapus dari aplikasi.
 
 ---
 
@@ -138,9 +145,10 @@ Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akse
 
 1. Clone repository, lalu jalankan `flutter pub get`.
 2. Buat project Firebase, aktifkan **Authentication (Email/Password)** dan **Cloud Firestore**.
-3. Hubungkan aplikasi ke Firebase dengan `flutterfire configure` (menghasilkan `lib/firebase_options.dart`).
-4. Salin isi `firestore.rules` ke Firebase Console → Firestore → Rules, lalu **Publish**.
-5. Jalankan aplikasi: `flutter run -d chrome`.
+3. Aktifkan **Storage** (Build → Storage → Get started). Storage memerlukan paket **Blaze**.
+4. Hubungkan aplikasi ke Firebase dengan `flutterfire configure` (menghasilkan `lib/firebase_options.dart`).
+5. Salin isi `firestore.rules` ke Firebase Console → Firestore → Rules, lalu **Publish**. Lakukan hal yang sama untuk `storage.rules` di Storage → Rules.
+6. Jalankan aplikasi: `flutter run -d chrome`.
 
 **Menjadikan sebuah akun admin:** daftar dahulu lewat aplikasi, lalu di Firebase Console buka Firestore → koleksi `users` → dokumen dengan UID akun tersebut, dan ubah field `role` dari `warga` menjadi `admin`.
 
@@ -150,9 +158,8 @@ Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akse
 
 ## 🚧 Rencana Pengembangan Selanjutnya
 
-- Lampiran foto bukti pengaduan (memerlukan Firebase Storage).
 - Penugasan petugas pada laporan dan tampilan khusus petugas.
-- Notifikasi perubahan status laporan.
+- Dukungan lampiran dokumen PDF.
 - Halaman Syarat & Ketentuan serta Kebijakan Privasi.
 - Nomor laporan berurutan dan pembagian halaman (pagination) pada daftar laporan admin.
 
