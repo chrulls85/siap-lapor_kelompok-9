@@ -1,68 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../../constrants/colors.dart';
+import '../../models/petugas.dart';
 import '../../widgets/auth_widgets.dart';
 import '../../widgets/buttons.dart';
 import '../../widgets/custom_input_field.dart';
+import '../../widgets/petugas_reports_list.dart';
 import '../../utils/validators.dart';
-
-// ------------------------------------------------------------------ Model
-enum PetugasStatus {
-  tersedia('Tersedia'),
-  menangani('Menangani'),
-  tidakAktif('Tidak aktif');
-
-  final String label;
-  const PetugasStatus(this.label);
-
-  static PetugasStatus fromName(String? name) => PetugasStatus.values.firstWhere(
-        (s) => s.name == name,
-        orElse: () => PetugasStatus.tersedia,
-      );
-}
-
-class Petugas {
-  final String id;
-  final String nama;
-  final String instansi;
-  final String wilayah;
-  final String kode; // contoh: PTG-001
-  final PetugasStatus status;
-  final int aktif; // jumlah laporan yang sedang ditangani
-  final int kapasitas;
-
-  const Petugas({
-    required this.id,
-    required this.nama,
-    required this.instansi,
-    required this.wilayah,
-    required this.kode,
-    required this.status,
-    required this.aktif,
-    required this.kapasitas,
-  });
-
-  String get inisial {
-    final parts = nama.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) return parts.first[0].toUpperCase();
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-  }
-
-  factory Petugas.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data();
-    return Petugas(
-      id: doc.id,
-      nama: (d['nama'] as String?) ?? 'Tanpa nama',
-      instansi: (d['instansi'] as String?) ?? '-',
-      wilayah: (d['wilayah'] as String?) ?? '-',
-      kode: (d['kode'] as String?) ?? doc.id,
-      status: PetugasStatus.fromName(d['status'] as String?),
-      aktif: (d['laporanAktif'] as num?)?.toInt() ?? 0,
-      kapasitas: ((d['kapasitas'] as num?)?.toInt() ?? 5).clamp(1, 999),
-    );
-  }
-}
 
 // -------------------------------------------------------------------- Tab
 class PetugasTab extends StatefulWidget {
@@ -117,6 +61,7 @@ class _PetugasTabState extends State<PetugasTab> {
   void _openDetail(Petugas p) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
@@ -791,6 +736,8 @@ class _PetugasDetailSheet extends StatelessWidget {
               '${p.instansi} · ${p.wilayah} · ${p.kode}',
               style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
             ),
+            const SizedBox(height: 16),
+            PetugasReportsList(petugasId: p.id),
             const SizedBox(height: 16),
             const Text(
               'Ubah ketersediaan',

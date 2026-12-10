@@ -64,6 +64,11 @@ void showReportDetail(BuildContext context, Report r) {
               label: 'Dikirim',
               value: r.createdAt == null ? 'Baru saja' : formatTanggalPanjang(r.createdAt!),
             ),
+            if (r.adaPetugas)
+              DetailRow(
+                label: 'Ditangani oleh',
+                value: '${r.petugasNama ?? '-'} (${r.petugasInstansi ?? '-'})',
+              ),
             DetailRow(
               label: 'Identitas',
               value: r.anonim ? 'Disamarkan' : 'Ditampilkan',
