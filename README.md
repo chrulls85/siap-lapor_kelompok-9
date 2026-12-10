@@ -37,7 +37,7 @@ Mengembangkan aplikasi Siap Lapor sebagai sarana pengaduan digital yang menyedia
 - Pengisian lokasi otomatis menggunakan **GPS** (lokasi saat ini), atau memakai alamat profil, atau diketik manual.
 - **Lampiran foto bukti**: hingga 3 foto (JPG, PNG, atau WEBP, maksimal 5 MB per foto) dari kamera atau galeri.
 - Opsi menyamarkan identitas pelapor.
-- Halaman Laporan Saya: pencarian, filter status, pengurutan, dan detail laporan beserta foto dan catatan tindak lanjut.
+- Halaman Laporan Saya: pencarian, filter status, pengurutan, dan detail laporan beserta foto, petugas yang menangani, dan catatan tindak lanjut.
 - Profil pengguna: biodata, edit profil, verifikasi email, dan keluar akun.
 - Verifikasi dua langkah (kode 6 digit dari aplikasi autentikator).
 - Pusat bantuan.
@@ -48,7 +48,8 @@ Mengembangkan aplikasi Siap Lapor sebagai sarana pengaduan digital yang menyedia
 - Preview laporan lengkap: data pelapor (nama, email, nomor ponsel), waktu kirim, tanggal kejadian, lokasi, titik GPS dengan tautan Google Maps, foto bukti (dapat diperbesar), serta isi pengaduan.
 - Pembaruan status laporan (Menunggu, Diproses, Selesai) disertai catatan untuk pelapor.
 - Pencatatan nama admin yang menangani dan waktu pembaruan terakhir.
-- Manajemen data petugas lapangan.
+- Manajemen data petugas lapangan (instansi, wilayah tugas, kapasitas, dan status).
+- Penugasan petugas pada laporan: daftar petugas diurutkan berdasarkan kecocokan wilayah, kategori, dan beban kerja. Jumlah laporan aktif dan status petugas diperbarui otomatis.
 - Profil admin dan verifikasi dua langkah.
 
 ### 🔐 Pembedaan Peran (Role)
@@ -103,7 +104,7 @@ Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akse
 | Verifikasi Dua Langkah | ✅ Selesai (memerlukan Identity Platform) |
 | Lampiran Foto Bukti (Firebase Storage) | ✅ Selesai (memerlukan paket Blaze) |
 | Aturan Keamanan Storage | ✅ Selesai |
-| Penugasan Petugas ke Laporan | 🔧 Sedang dikerjakan |
+| Penugasan Petugas ke Laporan | ✅ Selesai |
 
 ---
 
@@ -122,8 +123,9 @@ Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akse
 1. Admin login; aplikasi otomatis menampilkan dasbor admin.
 2. Admin memantau ringkasan dan laporan yang menunggu paling lama.
 3. Admin membuka preview laporan, memeriksa data pelapor, waktu, lokasi, dan foto bukti.
-4. Admin mengubah status (Diproses / Selesai) dan menulis catatan untuk pelapor.
-5. Perubahan langsung terlihat oleh pelapor.
+4. Admin menugaskan petugas yang sesuai; status laporan otomatis menjadi **Diproses**.
+5. Setelah penanganan, admin mengubah status menjadi **Selesai** dan menulis catatan untuk pelapor; beban kerja petugas berkurang otomatis.
+6. Seluruh perubahan langsung terlihat oleh pelapor.
 
 ---
 
@@ -132,8 +134,8 @@ Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akse
 **Firestore**
 
 - **`users/{uid}`** – `nama`, `email`, `telepon`, `alamat`, `role`, `createdAt` (opsional: `nik`, `tanggalLahir`)
-- **`reports/{id}`** – `userId`, `nomor`, `title`, `kategori`, `lokasi`, `tanggalKejadian`, `description`, `anonim`, `status`, `catatan`, `createdAt`, data pelapor (`pelaporNama`, `pelaporTelepon`, `pelaporEmail`), titik GPS (`koordinat`, `akurasi`), daftar foto (`lampiran`), dan jejak penanganan (`updatedAt`, `handledBy`, `handledByNama`)
-- **`petugas/{id}`** – data petugas lapangan (hanya dapat dikelola admin)
+- **`reports/{id}`** – `userId`, `nomor`, `title`, `kategori`, `lokasi`, `tanggalKejadian`, `description`, `anonim`, `status`, `catatan`, `createdAt`, data pelapor (`pelaporNama`, `pelaporTelepon`, `pelaporEmail`), titik GPS (`koordinat`, `akurasi`), daftar foto (`lampiran`), petugas penanggung jawab (`petugasId`, `petugasNama`, `petugasInstansi`, `petugasKode`), dan jejak penanganan (`updatedAt`, `handledBy`, `handledByNama`)
+- **`petugas/{id}`** – `nama`, `instansi`, `wilayah`, `kode`, `status`, `kapasitas`, `laporanAktif` (hanya dapat dikelola admin)
 
 **Firebase Storage**
 
@@ -158,7 +160,7 @@ Peran hanya dapat diubah melalui Firebase Console, bukan dari aplikasi. Hak akse
 
 ## 🚧 Rencana Pengembangan Selanjutnya
 
-- Penugasan petugas pada laporan dan tampilan khusus petugas.
+- Akun dan tampilan khusus petugas lapangan.
 - Dukungan lampiran dokumen PDF.
 - Halaman Syarat & Ketentuan serta Kebijakan Privasi.
 - Nomor laporan berurutan dan pembagian halaman (pagination) pada daftar laporan admin.
