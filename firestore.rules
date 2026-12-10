@@ -63,13 +63,17 @@ service cloud.firestore {
             || (request.resource.data.lampiran is list
                 && request.resource.data.lampiran.size() <= 3));
 
-      // Hanya admin yang boleh mengubah laporan, dan hanya field status/catatan.
+      // Hanya admin yang boleh mengubah laporan: status, catatan, dan penugasan petugas.
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'catatan', 'updatedAt', 'handledBy', 'handledByNama'])
+             .hasOnly(['status', 'catatan', 'updatedAt', 'handledBy', 'handledByNama',
+                       'petugasId', 'petugasNama', 'petugasInstansi', 'petugasKode'])
         && request.resource.data.status in ['menunggu', 'diproses', 'selesai']
-        && request.resource.data.catatan is string
-        && request.resource.data.catatan.size() <= 200;
+        && (!('catatan' in request.resource.data)
+            || (request.resource.data.catatan is string
+                && request.resource.data.catatan.size() <= 200))
+        && (!('petugasId' in request.resource.data)
+            || request.resource.data.petugasId is string);
     }
   }
 }

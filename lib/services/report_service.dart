@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../models/attachment.dart';
+import '../models/petugas.dart';
 import '../models/report.dart';
 
 class ReportException implements Exception {
@@ -52,7 +53,62 @@ class ReportService {
         .map((snap) => snap.docs.map(Report.fromDoc).toList());
   }
 
+  CollectionReference<Map<String, dynamic>> get _petugas =>
+      FirebaseFirestore.instance.collection('petugas');
+
+  /// Satu laporan (dibaca sekali), mis. untuk menyegarkan halaman detail admin.
+  Future<Report?> fetchReport(String id) async {
+    final snap = await _col.doc(id).get();
+    return snap.exists ? Report.fromDoc(snap) : null;
+  }
+
+  /// Laporan yang sedang ditangani seorang petugas (belum selesai), terbaru di atas.
+  Stream<List<Report>> watchActiveByPetugas(String petugasId) {
+    return _col.where('petugasId', isEqualTo: petugasId).snapshots().map((snap) {
+      final list = snap.docs
+          .map(Report.fromDoc)
+          .where((r) => r.status != ReportStatus.selesai)
+          .toList();
+      list.sort((a, b) {
+        final ta = a.createdAt ?? DateTime.now();
+        final tb = b.createdAt ?? DateTime.now();
+        return tb.compareTo(ta);
+      });
+      return list;
+    });
+  }
+
+  /// Menghitung ulang beban kerja petugas setelah bertambah/berkurang [delta] laporan.
+  /// Status otomatis: ada laporan aktif -> "menangani", kosong -> "tersedia".
+  /// Petugas yang ditandai "tidak aktif" tidak diubah statusnya.
+  Map<String, dynamic> _loadUpdate(Map<String, dynamic> p, int delta) {
+    final current = (p['laporanAktif'] as num?)?.toInt() ?? 0;
+    final next = (current + delta) < 0 ? 0 : current + delta;
+    final st = PetugasStatus.fromName(p['status'] as String?);
+    return {
+      'laporanAktif': next,
+      if (next > 0 && st == PetugasStatus.tersedia) 'status': PetugasStatus.menangani.name,
+      if (next == 0 && st == PetugasStatus.menangani) 'status': PetugasStatus.tersedia.name,
+    };
+  }
+
+  ReportException _mapError(FirebaseException e) {
+    switch (e.code) {
+      case 'permission-denied':
+        return const ReportException(
+          'Ditolak: akun ini bukan admin atau firestore.rules belum di-Publish.',
+        );
+      case 'unavailable':
+      case 'deadline-exceeded':
+        return const ReportException('Koneksi bermasalah. Coba lagi sebentar.');
+      default:
+        return ReportException('Gagal menyimpan (${e.code}). Coba lagi.');
+    }
+  }
+
   /// Admin mengubah status dan catatan sebuah laporan.
+  /// Jika laporan punya petugas, beban kerja petugas ikut disesuaikan
+  /// (selesai -> berkurang, dibuka lagi -> bertambah).
   Future<void> updateStatus({
     required String id,
     required ReportStatus status,
@@ -61,22 +117,147 @@ class ReportService {
     required String adminNama,
   }) async {
     try {
-      await _col.doc(id).update({
-        'status': status.name,
-        'catatan': catatan.trim(),
-        'updatedAt': FieldValue.serverTimestamp(),
-        'handledBy': adminUid,
-        'handledByNama': adminNama,
-      }).timeout(const Duration(seconds: 15));
+      await FirebaseFirestore.instance.runTransaction((tx) async {
+        final rRef = _col.doc(id);
+        final rSnap = await tx.get(rRef);
+        if (!rSnap.exists) throw const ReportException('Laporan tidak ditemukan.');
+        final r = rSnap.data()!;
+
+        final lama = ReportStatus.fromName(r['status'] as String?);
+        final pid = r['petugasId'] as String?;
+        var delta = 0;
+        DocumentSnapshot<Map<String, dynamic>>? pSnap;
+        if (pid != null && pid.isNotEmpty) {
+          final dulunyaAktif = lama != ReportStatus.selesai;
+          final sekarangAktif = status != ReportStatus.selesai;
+          if (dulunyaAktif && !sekarangAktif) delta = -1;
+          if (!dulunyaAktif && sekarangAktif) delta = 1;
+          if (delta != 0) pSnap = await tx.get(_petugas.doc(pid));
+        }
+
+        tx.update(rRef, {
+          'status': status.name,
+          'catatan': catatan.trim(),
+          'updatedAt': FieldValue.serverTimestamp(),
+          'handledBy': adminUid,
+          'handledByNama': adminNama,
+        });
+        if (pSnap != null && pSnap.exists) {
+          tx.update(pSnap.reference, _loadUpdate(pSnap.data()!, delta));
+        }
+      });
+    } on ReportException {
+      rethrow;
     } on FirebaseException catch (e) {
-      if (e.code == 'permission-denied') {
-        throw const ReportException(
-          'Ditolak: akun ini bukan admin atau firestore.rules belum di-Publish.',
-        );
-      }
-      throw ReportException('Gagal menyimpan (${e.code}). Coba lagi.');
-    } on TimeoutException {
-      throw const ReportException('Koneksi lambat. Coba lagi sebentar.');
+      throw _mapError(e);
+    }
+  }
+
+  /// Menugaskan (atau mengganti) petugas pada sebuah laporan.
+  /// Semua perubahan terjadi dalam satu transaksi: laporan, petugas baru,
+  /// dan petugas lama, sehingga angka "laporan aktif" selalu konsisten.
+  Future<void> assignPetugas({
+    required String reportId,
+    required Petugas petugas,
+    required String adminUid,
+    required String adminNama,
+  }) async {
+    try {
+      await FirebaseFirestore.instance.runTransaction((tx) async {
+        final rRef = _col.doc(reportId);
+        final pRef = _petugas.doc(petugas.id);
+
+        // Semua pembacaan harus sebelum penulisan.
+        final rSnap = await tx.get(rRef);
+        final pSnap = await tx.get(pRef);
+        if (!rSnap.exists) throw const ReportException('Laporan tidak ditemukan.');
+        if (!pSnap.exists) throw const ReportException('Data petugas tidak ditemukan.');
+        final r = rSnap.data()!;
+        final p = pSnap.data()!;
+
+        final status = ReportStatus.fromName(r['status'] as String?);
+        if (status == ReportStatus.selesai) {
+          throw const ReportException('Laporan yang sudah selesai tidak bisa ditugaskan ulang.');
+        }
+        final lamaId = r['petugasId'] as String?;
+        if (lamaId == petugas.id) {
+          throw ReportException('Laporan ini sudah ditugaskan ke ${petugas.nama}.');
+        }
+        final pStatus = PetugasStatus.fromName(p['status'] as String?);
+        final aktif = (p['laporanAktif'] as num?)?.toInt() ?? 0;
+        final kapasitas = (p['kapasitas'] as num?)?.toInt() ?? 5;
+        if (pStatus == PetugasStatus.tidakAktif) {
+          throw ReportException('${petugas.nama} sedang tidak aktif.');
+        }
+        if (aktif >= kapasitas) {
+          throw ReportException('${petugas.nama} sudah penuh ($aktif dari $kapasitas laporan).');
+        }
+
+        DocumentSnapshot<Map<String, dynamic>>? lamaSnap;
+        if (lamaId != null && lamaId.isNotEmpty) {
+          lamaSnap = await tx.get(_petugas.doc(lamaId));
+        }
+
+        tx.update(rRef, {
+          'petugasId': petugas.id,
+          'petugasNama': petugas.nama,
+          'petugasInstansi': petugas.instansi,
+          'petugasKode': petugas.kode,
+          // Laporan yang baru ditugaskan otomatis berstatus "diproses".
+          if (status == ReportStatus.menunggu) 'status': ReportStatus.diproses.name,
+          'updatedAt': FieldValue.serverTimestamp(),
+          'handledBy': adminUid,
+          'handledByNama': adminNama,
+        });
+        tx.update(pRef, _loadUpdate(p, 1));
+        if (lamaSnap != null && lamaSnap.exists) {
+          tx.update(lamaSnap.reference, _loadUpdate(lamaSnap.data()!, -1));
+        }
+      });
+    } on ReportException {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  /// Melepas penugasan. Laporan "diproses" kembali menjadi "menunggu".
+  Future<void> unassignPetugas({
+    required String reportId,
+    required String adminUid,
+    required String adminNama,
+  }) async {
+    try {
+      await FirebaseFirestore.instance.runTransaction((tx) async {
+        final rRef = _col.doc(reportId);
+        final rSnap = await tx.get(rRef);
+        if (!rSnap.exists) throw const ReportException('Laporan tidak ditemukan.');
+        final r = rSnap.data()!;
+
+        final pid = r['petugasId'] as String?;
+        if (pid == null || pid.isEmpty) return; // sudah tidak ada petugas
+        final status = ReportStatus.fromName(r['status'] as String?);
+        final pSnap = await tx.get(_petugas.doc(pid));
+
+        tx.update(rRef, {
+          'petugasId': FieldValue.delete(),
+          'petugasNama': FieldValue.delete(),
+          'petugasInstansi': FieldValue.delete(),
+          'petugasKode': FieldValue.delete(),
+          if (status == ReportStatus.diproses) 'status': ReportStatus.menunggu.name,
+          'updatedAt': FieldValue.serverTimestamp(),
+          'handledBy': adminUid,
+          'handledByNama': adminNama,
+        });
+        // Laporan selesai sudah tidak dihitung aktif, jadi tidak perlu dikurangi lagi.
+        if (status != ReportStatus.selesai && pSnap.exists) {
+          tx.update(pSnap.reference, _loadUpdate(pSnap.data()!, -1));
+        }
+      });
+    } on ReportException {
+      rethrow;
+    } on FirebaseException catch (e) {
+      throw _mapError(e);
     }
   }
 

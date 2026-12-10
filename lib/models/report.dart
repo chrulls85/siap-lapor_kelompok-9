@@ -69,9 +69,21 @@ class Report {
   final String? handledByNama; // admin yang terakhir mengubah status
   final List<ReportAttachment> lampiran; // foto bukti (maks 3)
 
+  // ---- Penugasan petugas (diisi admin) ----
+  final String? petugasId;
+  final String? petugasNama;
+  final String? petugasInstansi;
+  final String? petugasKode;
+
+  bool get adaPetugas => (petugasId ?? '').isNotEmpty;
+
   bool get punyaKoordinat => lat != null && lng != null;
 
   const Report({
+    this.petugasId,
+    this.petugasNama,
+    this.petugasInstansi,
+    this.petugasKode,
     this.lampiran = const [],
     this.userId = '',
     this.pelaporNama,
@@ -98,11 +110,15 @@ class Report {
   /// Keterangan status; jika petugas belum mengisi, pakai teks bawaan.
   String get statusNote => catatan.trim().isNotEmpty ? catatan : status.defaultNote;
 
-  factory Report.fromDoc(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data();
+  factory Report.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final d = doc.data() ?? <String, dynamic>{};
     final gp = d['koordinat'] as GeoPoint?;
     final rawLampiran = d['lampiran'];
     return Report(
+      petugasId: d['petugasId'] as String?,
+      petugasNama: d['petugasNama'] as String?,
+      petugasInstansi: d['petugasInstansi'] as String?,
+      petugasKode: d['petugasKode'] as String?,
       lampiran: rawLampiran is List
           ? rawLampiran
               .whereType<Map>()

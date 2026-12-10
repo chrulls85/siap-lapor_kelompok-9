@@ -8,6 +8,7 @@ import '../utils/formatters.dart';
 import 'attachment_gallery.dart';
 import 'auth_widgets.dart';
 import 'buttons.dart';
+import 'petugas_picker_sheet.dart';
 import 'report_detail_sheet.dart';
 import 'status_chip.dart';
 
@@ -34,6 +35,8 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
   late final TextEditingController _noteC =
       TextEditingController(text: widget.report.catatan);
   bool _saving = false;
+  bool _assigning = false;
+  late Report _r = widget.report; // disegarkan setelah penugasan berubah
 
   @override
   void dispose() {
@@ -68,6 +71,95 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
   }
 
   // ------------------------------------------------------------- simpan
+  String get _adminNama {
+    final user = AuthService.instance.currentUser;
+    if (user == null) return 'Admin';
+    final n = user.displayName?.trim();
+    return (n != null && n.isNotEmpty) ? n : (user.email ?? 'Admin');
+  }
+
+  /// Muat ulang laporan dari Firestore setelah penugasan berubah.
+  Future<void> _refresh() async {
+    final fresh = await ReportService.instance.fetchReport(_r.id);
+    if (fresh != null && mounted) {
+      setState(() {
+        _r = fresh;
+        _status = fresh.status;
+      });
+    }
+  }
+
+  Future<void> _pickAndAssign() async {
+    final user = AuthService.instance.currentUser;
+    if (user == null) return;
+    final petugas = await showPetugasPicker(context, report: _r);
+    if (petugas == null || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _assigning = true);
+    try {
+      await ReportService.instance.assignPetugas(
+        reportId: _r.id,
+        petugas: petugas,
+        adminUid: user.uid,
+        adminNama: _adminNama,
+      );
+      await _refresh();
+      showAppSnackBar(messenger, 'Laporan ditugaskan ke ${petugas.nama}.');
+    } on ReportException catch (e) {
+      showAppSnackBar(messenger, e.message, isError: true);
+    } catch (_) {
+      showAppSnackBar(messenger, 'Terjadi kesalahan. Coba lagi.', isError: true);
+    } finally {
+      if (mounted) setState(() => _assigning = false);
+    }
+  }
+
+  Future<void> _unassign() async {
+    final user = AuthService.instance.currentUser;
+    if (user == null) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Lepas penugasan?'),
+        content: Text(
+          _r.status == ReportStatus.diproses
+              ? '${_r.petugasNama} tidak lagi menangani laporan ini, dan status kembali menjadi Menunggu.'
+              : '${_r.petugasNama} tidak lagi menangani laporan ini.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Lepas', style: TextStyle(color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _assigning = true);
+    try {
+      await ReportService.instance.unassignPetugas(
+        reportId: _r.id,
+        adminUid: user.uid,
+        adminNama: _adminNama,
+      );
+      await _refresh();
+      showAppSnackBar(messenger, 'Penugasan dilepas.');
+    } on ReportException catch (e) {
+      showAppSnackBar(messenger, e.message, isError: true);
+    } catch (_) {
+      showAppSnackBar(messenger, 'Terjadi kesalahan. Coba lagi.', isError: true);
+    } finally {
+      if (mounted) setState(() => _assigning = false);
+    }
+  }
+
   Future<void> _save() async {
     final user = AuthService.instance.currentUser;
     if (user == null) return;
@@ -99,7 +191,7 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
   // ------------------------------------------------------------- tampilan
   @override
   Widget build(BuildContext context) {
-    final r = widget.report;
+    final r = _r;
     final age = DateTime.now().difference(r.createdAt ?? DateTime.now()).inDays;
     final hasPelaporData = (r.pelaporNama ?? '').trim().isNotEmpty;
     final wa = _whatsappUri(r.pelaporTelepon);
@@ -176,6 +268,13 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
                       _Pill(
                         icon: Icons.photo_library_outlined,
                         text: '${r.lampiran.length} foto bukti',
+                      ),
+                    if (r.adaPetugas)
+                      _Pill(
+                        icon: Icons.engineering_outlined,
+                        text: r.petugasNama ?? 'Petugas',
+                        color: AppColors.success,
+                        background: AppColors.successSoft,
                       ),
                   ],
                 ),
@@ -368,6 +467,97 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
               ),
               const SizedBox(height: 14),
             ],
+
+            // ---- Penugasan petugas
+            _Section(
+              title: 'Petugas penanggung jawab',
+              children: [
+                if (r.adaPetugas) ...[
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: AppColors.successSoft,
+                        child: Text(
+                          (r.petugasNama ?? '?').trim().isEmpty
+                              ? '?'
+                              : r.petugasNama!.trim()[0].toUpperCase(),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                            color: AppColors.success,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              r.petugasNama ?? '-',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.textDark,
+                              ),
+                            ),
+                            Text(
+                              '${r.petugasInstansi ?? '-'} · ${r.petugasKode ?? '-'}',
+                              style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (r.status != ReportStatus.selesai) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _assigning ? null : _pickAndAssign,
+                            icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                            label: const Text('Ganti petugas'),
+                            style: _outlineStyle,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: _assigning ? null : _unassign,
+                            icon: const Icon(Icons.person_remove_outlined, size: 18),
+                            label: const Text('Lepas'),
+                            style: _outlineStyle.copyWith(
+                              foregroundColor: const WidgetStatePropertyAll(AppColors.danger),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ] else if (r.status == ReportStatus.selesai)
+                  const Text(
+                    'Laporan ini selesai tanpa penugasan petugas.',
+                    style: TextStyle(fontSize: 13, color: AppColors.textMuted),
+                  )
+                else ...[
+                  const Text(
+                    'Belum ada petugas yang ditugaskan. Pilih petugas yang tersedia, wilayah dan instansinya sesuai.',
+                    style: TextStyle(fontSize: 13, height: 1.4, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 12),
+                  AppButton(
+                    label: 'Tugaskan petugas',
+                    icon: Icons.person_add_alt_1_outlined,
+                    isLoading: _assigning,
+                    onPressed: _pickAndAssign,
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 14),
 
             // ---- Tindak lanjut
             _Section(

@@ -422,7 +422,7 @@ class _PriorityCard extends StatelessWidget {
               onPressed: () => showAdminReportSheet(context, report),
               icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
               label: const Text(
-                'Proses laporan',
+                'Tugaskan petugas',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               style: TextButton.styleFrom(
