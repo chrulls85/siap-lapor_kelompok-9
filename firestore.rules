@@ -36,6 +36,11 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'menunggu'
         && request.resource.data.createdAt == request.time
+        // Kolom khusus admin tidak boleh diisi saat warga membuat laporan.
+        && !request.resource.data.keys().hasAny([
+             'petugasId', 'petugasNama', 'petugasInstansi', 'petugasKode',
+             'lampiranTindak', 'handledBy', 'handledByNama', 'updatedAt'])
+        && (!('catatan' in request.resource.data) || request.resource.data.catatan == '')
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 5
         && request.resource.data.title.size() <= 100
@@ -67,13 +72,17 @@ service cloud.firestore {
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['status', 'catatan', 'updatedAt', 'handledBy', 'handledByNama',
-                       'petugasId', 'petugasNama', 'petugasInstansi', 'petugasKode'])
+                       'petugasId', 'petugasNama', 'petugasInstansi', 'petugasKode',
+                       'lampiranTindak'])
         && request.resource.data.status in ['menunggu', 'diproses', 'selesai']
         && (!('catatan' in request.resource.data)
             || (request.resource.data.catatan is string
                 && request.resource.data.catatan.size() <= 200))
         && (!('petugasId' in request.resource.data)
-            || request.resource.data.petugasId is string);
+            || request.resource.data.petugasId is string)
+        && (!('lampiranTindak' in request.resource.data)
+            || (request.resource.data.lampiranTindak is list
+                && request.resource.data.lampiranTindak.size() <= 10));
     }
   }
 }

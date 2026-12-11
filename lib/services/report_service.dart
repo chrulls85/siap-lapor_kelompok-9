@@ -93,6 +93,14 @@ class ReportService {
   }
 
   ReportException _mapError(FirebaseException e) {
+    if (e.plugin == 'firebase_storage') {
+      if (e.code == 'unauthorized') {
+        return const ReportException(
+          'Unggah foto ditolak. Pastikan akun ini admin dan storage.rules terbaru sudah di-Publish.',
+        );
+      }
+      return ReportException('Gagal mengunggah foto (${e.code}). Coba lagi.');
+    }
     switch (e.code) {
       case 'permission-denied':
         return const ReportException(
@@ -115,8 +123,34 @@ class ReportService {
     required String catatan,
     required String adminUid,
     required String adminNama,
+    // Foto tindak lanjut (opsional): ditambahkan ke daftar foto laporan.
+    List<PickedAttachment> foto = const [],
+    void Function(int selesai, int total)? onProgress,
   }) async {
     try {
+      // 1) Unggah foto dulu: tindak/{idLaporan}/{n}_{waktu}_{nama}
+      final diunggah = <ReportAttachment>[];
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      for (var i = 0; i < foto.length; i++) {
+        onProgress?.call(i, foto.length);
+        final f = foto[i];
+        final path = 'tindak/$id/${i + 1}_${ts}_${_safeName(f.name)}';
+        await FirebaseStorage.instance
+            .ref(path)
+            .putData(f.bytes, SettableMetadata(contentType: f.contentType))
+            .timeout(const Duration(seconds: 60));
+        diunggah.add(ReportAttachment(
+          path: path,
+          nama: f.name,
+          ukuran: f.size,
+          tipe: f.contentType,
+          waktu: DateTime.now(),
+          oleh: adminNama,
+        ));
+      }
+      onProgress?.call(foto.length, foto.length);
+
+      // 2) Perbarui laporan (dan beban kerja petugas) dalam satu transaksi
       await FirebaseFirestore.instance.runTransaction((tx) async {
         final rRef = _col.doc(id);
         final rSnap = await tx.get(rRef);
@@ -141,6 +175,8 @@ class ReportService {
           'updatedAt': FieldValue.serverTimestamp(),
           'handledBy': adminUid,
           'handledByNama': adminNama,
+          if (diunggah.isNotEmpty)
+            'lampiranTindak': FieldValue.arrayUnion(diunggah.map((a) => a.toMap()).toList()),
         });
         if (pSnap != null && pSnap.exists) {
           tx.update(pSnap.reference, _loadUpdate(pSnap.data()!, delta));
@@ -150,6 +186,8 @@ class ReportService {
       rethrow;
     } on FirebaseException catch (e) {
       throw _mapError(e);
+    } on TimeoutException {
+      throw const ReportException('Koneksi lambat. Coba lagi sebentar.');
     }
   }
 

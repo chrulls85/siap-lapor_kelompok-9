@@ -25,5 +25,20 @@ service firebase.storage {
 
       // Tidak ada update/delete: bukti tidak bisa diubah atau dihapus dari aplikasi.
     }
+
+    // Foto tindak lanjut (diunggah admin): tindak/{id laporan}/{nama file}
+    match /tindak/{reportId}/{fileName} {
+      // Dilihat oleh admin dan oleh pelapor pemilik laporan tersebut.
+      allow read: if signedIn()
+        && (isAdmin()
+            || firestore.get(/databases/(default)/documents/reports/$(reportId)).data.userId == request.auth.uid);
+
+      // Hanya admin yang mengunggah; foto saja, maks 5 MB.
+      allow create: if isAdmin()
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+
+      // Tidak ada update/delete.
+    }
   }
 }

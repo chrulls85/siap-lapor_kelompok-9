@@ -67,7 +67,8 @@ class Report {
   final double? akurasi; // dalam meter
   final DateTime? updatedAt;
   final String? handledByNama; // admin yang terakhir mengubah status
-  final List<ReportAttachment> lampiran; // foto bukti (maks 3)
+  final List<ReportAttachment> lampiran; // foto bukti dari warga (maks 3)
+  final List<ReportAttachment> lampiranTindak; // foto tindak lanjut dari admin
 
   // ---- Penugasan petugas (diisi admin) ----
   final String? petugasId;
@@ -85,6 +86,7 @@ class Report {
     this.petugasInstansi,
     this.petugasKode,
     this.lampiran = const [],
+    this.lampiranTindak = const [],
     this.userId = '',
     this.pelaporNama,
     this.pelaporTelepon,
@@ -113,18 +115,13 @@ class Report {
   factory Report.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final d = doc.data() ?? <String, dynamic>{};
     final gp = d['koordinat'] as GeoPoint?;
-    final rawLampiran = d['lampiran'];
     return Report(
       petugasId: d['petugasId'] as String?,
       petugasNama: d['petugasNama'] as String?,
       petugasInstansi: d['petugasInstansi'] as String?,
       petugasKode: d['petugasKode'] as String?,
-      lampiran: rawLampiran is List
-          ? rawLampiran
-              .whereType<Map>()
-              .map((m) => ReportAttachment.fromMap(Map<String, dynamic>.from(m)))
-              .toList()
-          : const [],
+      lampiran: _parseAttachments(d['lampiran']),
+      lampiranTindak: _parseAttachments(d['lampiranTindak']),
       userId: (d['userId'] as String?) ?? '',
       pelaporNama: d['pelaporNama'] as String?,
       pelaporTelepon: d['pelaporTelepon'] as String?,
@@ -147,4 +144,12 @@ class Report {
       createdAt: (d['createdAt'] as Timestamp?)?.toDate(),
     );
   }
+}
+
+List<ReportAttachment> _parseAttachments(dynamic raw) {
+  if (raw is! List) return const [];
+  return raw
+      .whereType<Map>()
+      .map((m) => ReportAttachment.fromMap(Map<String, dynamic>.from(m)))
+      .toList();
 }
