@@ -2,6 +2,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import '../constrants/colors.dart';
 import '../models/attachment.dart';
+import '../utils/formatters.dart';
 import 'auth_widgets.dart';
 
 /// Deretan foto lampiran. Ketuk untuk melihat layar penuh (bisa di-zoom).
@@ -144,9 +145,16 @@ class _Viewer extends StatelessWidget {
             bottom: 8,
             child: SafeArea(
               child: Text(
-                '${attachment.nama} · ${formatUkuran(attachment.ukuran)}',
+                [
+                  '${attachment.nama} · ${formatUkuran(attachment.ukuran)}',
+                  if (attachment.oleh != null || attachment.waktu != null)
+                    [
+                      if (attachment.oleh != null) 'oleh ${attachment.oleh}',
+                      if (attachment.waktu != null) formatWaktuPanjang(attachment.waktu!),
+                    ].join(' · '),
+                ].join('\n'),
                 textAlign: TextAlign.center,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white70, fontSize: 12.5),
               ),

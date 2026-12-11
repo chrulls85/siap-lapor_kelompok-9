@@ -104,6 +104,19 @@ void showReportDetail(BuildContext context, Report r) {
               const SizedBox(height: 8),
               AttachmentGallery(items: r.lampiran),
             ],
+            if (r.lampiranTindak.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              const Text(
+                'Foto tindak lanjut',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              AttachmentGallery(items: r.lampiranTindak),
+            ],
           ],
         ),
       ),

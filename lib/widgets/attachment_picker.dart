@@ -15,11 +15,19 @@ class AttachmentPicker extends StatelessWidget {
   final ValueChanged<List<PickedAttachment>> onChanged;
   final bool enabled;
 
+  // Dapat diatur agar dipakai juga untuk foto tindak lanjut admin.
+  final String title;
+  final String? subtitle;
+  final int maxItems;
+
   const AttachmentPicker({
     super.key,
     required this.items,
     required this.onChanged,
     this.enabled = true,
+    this.title = 'Lampiran bukti',
+    this.subtitle,
+    this.maxItems = maxFiles,
   });
 
   String? _typeOf(XFile x) {
@@ -67,7 +75,7 @@ class AttachmentPicker extends StatelessWidget {
   Future<void> _add(BuildContext context, ImageSource source) async {
     final messenger = ScaffoldMessenger.of(context);
     final picker = ImagePicker();
-    final remaining = maxFiles - items.length;
+    final remaining = maxItems - items.length;
 
     List<XFile> files;
     try {
@@ -100,8 +108,8 @@ class AttachmentPicker extends StatelessWidget {
 
     final next = [...items];
     for (final x in files) {
-      if (next.length >= maxFiles) {
-        showAppSnackBar(messenger, 'Maksimal $maxFiles foto per pengaduan.', isError: true);
+      if (next.length >= maxItems) {
+        showAppSnackBar(messenger, 'Maksimal $maxItems foto sekali unggah.', isError: true);
         break;
       }
       final type = _typeOf(x);
@@ -121,17 +129,17 @@ class AttachmentPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final full = items.length >= maxFiles;
+    final full = items.length >= maxItems;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Lampiran bukti',
-                style: TextStyle(
+                title,
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
                   color: AppColors.textDark,
@@ -139,15 +147,15 @@ class AttachmentPicker extends StatelessWidget {
               ),
             ),
             Text(
-              '${items.length}/$maxFiles',
+              '${items.length}/$maxItems',
               style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
             ),
           ],
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Foto pendukung (opsional), maksimal 5 MB per foto. Format JPG, PNG, atau WEBP.',
-          style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.textMuted),
+        Text(
+          subtitle ?? 'Foto pendukung (opsional), maksimal 5 MB per foto. Format JPG, PNG, atau WEBP.',
+          style: const TextStyle(fontSize: 12, height: 1.4, color: AppColors.textMuted),
         ),
         const SizedBox(height: 12),
         for (var i = 0; i < items.length; i++) ...[
@@ -165,7 +173,7 @@ class AttachmentPicker extends StatelessWidget {
             onPressed: (!enabled || full) ? null : () => _chooseSource(context),
             icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
             label: Text(
-              full ? 'Batas $maxFiles foto tercapai' : 'Tambah lampiran',
+              full ? 'Batas $maxItems foto tercapai' : 'Tambah lampiran',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             style: OutlinedButton.styleFrom(

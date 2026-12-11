@@ -5,7 +5,9 @@ import '../models/report.dart';
 import '../services/auth_service.dart';
 import '../services/report_service.dart';
 import '../utils/formatters.dart';
+import '../models/attachment.dart';
 import 'attachment_gallery.dart';
+import 'attachment_picker.dart';
 import 'auth_widgets.dart';
 import 'buttons.dart';
 import 'petugas_picker_sheet.dart';
@@ -36,6 +38,8 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
       TextEditingController(text: widget.report.catatan);
   bool _saving = false;
   bool _assigning = false;
+  List<PickedAttachment> _newPhotos = []; // foto tindak lanjut yang akan diunggah
+  String? _progress;
   late Report _r = widget.report; // disegarkan setelah penugasan berubah
 
   @override
@@ -71,6 +75,13 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
   }
 
   // ------------------------------------------------------------- simpan
+  static const _maxFotoTindak = 10; // harus sama dengan batas di firestore.rules
+
+  int get _fotoTersisa {
+    final sisa = _maxFotoTindak - _r.lampiranTindak.length;
+    return sisa < 0 ? 0 : sisa;
+  }
+
   String get _adminNama {
     final user = AuthService.instance.currentUser;
     if (user == null) return 'Admin';
@@ -173,9 +184,14 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
         status: _status,
         catatan: _noteC.text,
         adminUid: user.uid,
-        adminNama: (user.displayName?.trim().isNotEmpty == true)
-            ? user.displayName!.trim()
-            : (user.email ?? 'Admin'),
+        adminNama: _adminNama,
+        foto: _newPhotos,
+        onProgress: (done, total) {
+          if (!mounted) return;
+          setState(() => _progress = done < total
+              ? 'Mengunggah foto ${done + 1} dari $total...'
+              : 'Menyimpan perubahan...');
+        },
       );
       navigator.pop();
       showAppSnackBar(messenger, 'Laporan ${widget.report.nomor} diperbarui.');
@@ -184,7 +200,12 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
     } catch (_) {
       showAppSnackBar(messenger, 'Terjadi kesalahan. Coba lagi.', isError: true);
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _progress = null;
+        });
+      }
     }
   }
 
@@ -268,6 +289,13 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
                       _Pill(
                         icon: Icons.photo_library_outlined,
                         text: '${r.lampiran.length} foto bukti',
+                      ),
+                    if (r.lampiranTindak.isNotEmpty)
+                      _Pill(
+                        icon: Icons.photo_camera_back_outlined,
+                        text: '${r.lampiranTindak.length} foto tindak lanjut',
+                        color: AppColors.success,
+                        background: AppColors.successSoft,
                       ),
                     if (r.adaPetugas)
                       _Pill(
@@ -468,6 +496,22 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
               const SizedBox(height: 14),
             ],
 
+            // ---- Foto tindak lanjut
+            if (r.lampiranTindak.isNotEmpty) ...[
+              _Section(
+                title: 'Foto tindak lanjut (${r.lampiranTindak.length})',
+                children: [
+                  AttachmentGallery(items: r.lampiranTindak),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Foto ini dapat dilihat oleh pelapor.',
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+            ],
+
             // ---- Penugasan petugas
             _Section(
               title: 'Petugas penanggung jawab',
@@ -617,6 +661,31 @@ class _AdminReportDetailPageState extends State<AdminReportDetailPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                if (_fotoTersisa > 0)
+                  AttachmentPicker(
+                    items: _newPhotos,
+                    enabled: !_saving,
+                    onChanged: (v) => setState(() => _newPhotos = v),
+                    title: 'Foto tindak lanjut',
+                    subtitle:
+                        'Foto progres atau hasil penanganan (opsional). Dapat dilihat oleh pelapor. Maksimal 5 MB per foto.',
+                    maxItems: _fotoTersisa < 3 ? _fotoTersisa : 3,
+                  )
+                else
+                  const Text(
+                    'Batas $_maxFotoTindak foto tindak lanjut untuk laporan ini sudah tercapai.',
+                    style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                  ),
+                const SizedBox(height: 16),
+                if (_progress != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      _progress!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                    ),
+                  ),
                 AppButton(
                   label: 'Simpan perubahan',
                   icon: Icons.check_rounded,

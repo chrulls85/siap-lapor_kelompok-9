@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 /// Foto yang sudah dipilih pengguna tetapi belum diunggah.
 class PickedAttachment {
   final String name;
@@ -24,11 +26,17 @@ class ReportAttachment {
   final int ukuran; // byte
   final String tipe;
 
+  // Khusus foto tindak lanjut (diunggah admin): kapan dan oleh siapa.
+  final DateTime? waktu;
+  final String? oleh;
+
   const ReportAttachment({
     required this.path,
     required this.nama,
     required this.ukuran,
     required this.tipe,
+    this.waktu,
+    this.oleh,
   });
 
   factory ReportAttachment.fromMap(Map<String, dynamic> m) => ReportAttachment(
@@ -36,6 +44,8 @@ class ReportAttachment {
         nama: (m['nama'] as String?) ?? 'foto',
         ukuran: (m['ukuran'] as num?)?.toInt() ?? 0,
         tipe: (m['tipe'] as String?) ?? 'image/jpeg',
+        waktu: (m['waktu'] as Timestamp?)?.toDate(),
+        oleh: m['oleh'] as String?,
       );
 
   Map<String, dynamic> toMap() => {
@@ -43,6 +53,8 @@ class ReportAttachment {
         'nama': nama,
         'ukuran': ukuran,
         'tipe': tipe,
+        if (waktu != null) 'waktu': Timestamp.fromDate(waktu!),
+        if (oleh != null) 'oleh': oleh,
       };
 }
 
